@@ -1,13 +1,13 @@
 import { motion } from 'framer-motion';
 import {
   Mail,
-  Film,
   ArrowUp,
   ArrowUpRight,
   Scissors,
   Send,
 } from 'lucide-react';
 import { InstagramIcon, WhatsAppIcon } from '../common/BrandIcons';
+import BrandLogo from '../common/BrandLogo';
 import { NAV_LINKS } from '../../utils/constants';
 import { buildWhatsAppUrl } from '../../utils/contact';
 import { useProfile } from '../../context/ProfileContext';
@@ -98,11 +98,9 @@ const Footer = () => {
           <div className="lg:col-span-4">
             <a
               href="#home"
-              className="inline-flex items-center gap-3 text-[#F8FAFC] transition-opacity hover:opacity-90"
+              className="inline-flex items-center gap-3.5 text-[#F8FAFC] transition-opacity hover:opacity-95"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3B82F6]/30 bg-[#151F30] text-[#60A5FA]">
-                <Film className="h-5 w-5" />
-              </span>
+              <BrandLogo className="h-11 w-auto" />
               <div>
                 <p className="font-display text-lg font-bold tracking-tight">
                   {displayName}

@@ -17,6 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { adminApi } from '../services/portfolioService';
 import { subscribeLiveSync } from '../utils/liveSync';
 import { adminPath, IS_ADMIN_ONLY, PUBLIC_SITE_URL } from '../utils/appMode';
+import BrandLogo from '../components/common/BrandLogo';
 import { CINEMATIC_EASE } from '../components/common/MotionPrimitives';
 
 const ADMIN_NAV = [
@@ -156,9 +157,7 @@ const AdminLayout = () => {
       {/* Desktop Sticky Sidebar */}
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-[#263449] bg-[#0C1322] px-4 py-6 lg:flex">
         <Link to={adminPath()} className="flex items-center gap-3 px-2">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3B82F6]/30 bg-[#3B82F6]/15 text-[#60A5FA] shadow-sm">
-            <Film className="h-5 w-5" />
-          </span>
+          <BrandLogo className="h-9 w-auto shrink-0" />
           <div>
             <p className="font-display text-sm font-bold tracking-tight text-[#F8FAFC]">
               Shankar Studio

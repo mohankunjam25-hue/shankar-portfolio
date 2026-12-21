@@ -1,12 +1,11 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Film } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import BrandLogo from '../components/common/BrandLogo';
 
 const NotFound = () => {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#080D18] px-5 text-center text-[#F8FAFC]">
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#263449] bg-[#101827] text-[#3B82F6]">
-        <Film className="h-6 w-6" />
-      </div>
+      <BrandLogo className="h-16 w-auto" />
       <p className="mt-6 text-xs font-semibold uppercase tracking-widest text-[#60A5FA]">
         404 — Page Not Found
       </p>

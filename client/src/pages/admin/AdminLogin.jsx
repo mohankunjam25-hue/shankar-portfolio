@@ -4,7 +4,6 @@ import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
 import {
   Lock,
-  Film,
   Loader2,
   AlertCircle,
   ArrowLeft,
@@ -18,6 +17,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { getErrorMessage } from '../../services/apiClient';
 import { adminPath, IS_ADMIN_ONLY, PUBLIC_SITE_URL } from '../../utils/appMode';
+import BrandLogo from '../../components/common/BrandLogo';
 import { CINEMATIC_EASE } from '../../components/common/MotionPrimitives';
 
 const STUDIO_HIGHLIGHTS = [
@@ -84,9 +84,7 @@ const AdminLogin = () => {
             rel="noopener noreferrer"
             className="inline-flex items-center gap-3 self-start"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3B82F6]/30 bg-[#3B82F6]/15 text-[#60A5FA]">
-              <Film className="h-5 w-5" />
-            </span>
+            <BrandLogo className="h-11 w-auto" />
             <div>
               <p className="font-display text-base font-bold">Shankar Studio</p>
               <p className="text-xs text-[#CBD5E1]">Portfolio Management CMS</p>
@@ -94,9 +92,7 @@ const AdminLogin = () => {
           </a>
         ) : (
           <Link to={adminPath()} className="inline-flex items-center gap-3 self-start">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3B82F6]/30 bg-[#3B82F6]/15 text-[#60A5FA]">
-              <Film className="h-5 w-5" />
-            </span>
+            <BrandLogo className="h-11 w-auto" />
             <div>
               <p className="font-display text-base font-bold">Shankar Studio</p>
               <p className="text-xs text-[#CBD5E1]">Portfolio Management CMS</p>
@@ -143,8 +139,8 @@ const AdminLogin = () => {
           className="w-full max-w-md"
         >
           <div className="mb-8 text-center lg:text-left">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-[#3B82F6]/30 bg-[#151F30] text-[#60A5FA] lg:hidden">
-              <Film className="h-5 w-5" />
+            <div className="mx-auto mb-5 flex justify-center lg:hidden">
+              <BrandLogo className="h-12 w-auto" />
             </div>
             <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
               Welcome back

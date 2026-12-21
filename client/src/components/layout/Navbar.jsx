@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, Film } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
+import BrandLogo from '../common/BrandLogo';
 import { NAV_LINKS } from '../../utils/constants';
 import { useActiveSection } from '../../hooks/useActiveSection';
 import { useProfile } from '../../context/ProfileContext';
@@ -46,13 +47,11 @@ const Navbar = () => {
           {/* Brand */}
           <motion.a
             href="#home"
-            whileHover={{ scale: 1.02 }}
+            whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.98 }}
-            className="inline-flex items-center gap-2.5 text-[#F8FAFC] transition-opacity hover:opacity-90"
+            className="inline-flex items-center gap-2.5 text-[#F8FAFC] transition-opacity hover:opacity-95"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#263449] bg-[#151F30] text-[#3B82F6]">
-              <Film className="h-4 w-4" />
-            </span>
+            <BrandLogo className="h-9 w-auto sm:h-10" />
             <span className="font-display text-base font-bold tracking-tight sm:text-lg">
               {profile.name || 'Shankar Kashyap'}
             </span>

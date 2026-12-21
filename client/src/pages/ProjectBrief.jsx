@@ -9,7 +9,6 @@ import {
   Check,
   CheckCircle2,
   AlertCircle,
-  Film,
   Loader2,
   Link2,
   Send,
@@ -39,6 +38,7 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { WhatsAppIcon } from '../components/common/BrandIcons';
+import BrandLogo from '../components/common/BrandLogo';
 import Loader from '../components/common/Loader';
 import { inquiriesApi } from '../services/portfolioService';
 import { getErrorMessage } from '../services/apiClient';
@@ -530,9 +530,7 @@ const ProjectBrief = () => {
         <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-10">
           <div className="flex items-center gap-3">
             <Link to="/" className="inline-flex items-center gap-2.5 text-[#F8FAFC]">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#3B82F6]/30 bg-[#151F30] text-[#60A5FA]">
-                <Film className="h-4 w-4" />
-              </span>
+              <BrandLogo className="h-8 w-auto sm:h-9" />
               <span className="font-display text-sm font-bold tracking-tight sm:text-base">
                 {profile.name || 'Shankar Kashyap'}
               </span>
