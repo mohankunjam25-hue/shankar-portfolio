@@ -1,10 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Star, Film, AlertCircle, RefreshCw } from 'lucide-react';
+import {
+  Play,
+  Star,
+  Film,
+  AlertCircle,
+  RefreshCw,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
 import { projectsApi } from '../../services/portfolioService';
 import { getErrorMessage } from '../../services/apiClient';
 import { PROJECT_CATEGORIES } from '../../utils/constants';
 import { getCloudinaryOptimizedThumb } from '../../utils/contact';
+import { getIconComponent } from '../../utils/iconMap';
 import { subscribeLiveSync } from '../../utils/liveSync';
 import Loader from '../common/Loader';
 import EmptyState from '../common/EmptyState';
@@ -12,11 +21,23 @@ import VideoModal from './VideoModal';
 import { Reveal, CINEMATIC_EASE } from '../common/MotionPrimitives';
 
 const FILTER_TABS = ['All', ...PROJECT_CATEGORIES];
+const INITIAL_VISIBLE = 8; // 2 rows × 4 compact cards on desktop
+const LOAD_MORE_STEP = 8;
+
+const CATEGORY_ICON_KEYS = {
+  'Instagram Reels': 'Smartphone',
+  'YouTube Shorts': 'Zap',
+  'YouTube Videos': 'Youtube',
+  'Promotional Videos': 'Megaphone',
+  'Business Videos': 'Briefcase',
+  'Cinematic Videos': 'Film',
+};
 
 const PortfolioSection = () => {
   const [projects, setProjects] = useState([]);
   const [activeCategory, setActiveCategory] = useState('All');
   const [showFeaturedOnly, setShowFeaturedOnly] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedProject, setSelectedProject] = useState(null);
@@ -25,7 +46,7 @@ const PortfolioSection = () => {
     setLoading(true);
     setError(null);
     try {
-      const params = { limit: 36 };
+      const params = { limit: 48 };
       if (activeCategory !== 'All') {
         params.category = activeCategory;
       }
@@ -43,6 +64,7 @@ const PortfolioSection = () => {
   }, [activeCategory, showFeaturedOnly]);
 
   useEffect(() => {
+    setVisibleCount(INITIAL_VISIBLE);
     fetchProjects();
   }, [fetchProjects]);
 
@@ -51,6 +73,11 @@ const PortfolioSection = () => {
       fetchProjects();
     });
   }, [fetchProjects]);
+
+  const visibleProjects = projects.slice(0, visibleCount);
+  const remainingCount = Math.max(0, projects.length - visibleProjects.length);
+  const hasMore = remainingCount > 0;
+  const canCollapse = projects.length > INITIAL_VISIBLE && !hasMore;
 
   return (
     <section
@@ -68,7 +95,7 @@ const PortfolioSection = () => {
               Selected Video Work
             </h2>
             <p className="mt-3 text-base text-[#CBD5E1]">
-              Browse published edits by category. Click any thumbnail to open the video preview.
+              Hover any card to reveal full color. Click to watch the complete video preview.
             </p>
           </Reveal>
 
@@ -193,78 +220,126 @@ const PortfolioSection = () => {
               />
             </motion.div>
           ) : (
-            <motion.div layout className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              <AnimatePresence mode="popLayout">
-                {projects.map((project, idx) => {
-                  const thumbSrc =
-                    project.optimizedThumbnailUrl ||
-                    getCloudinaryOptimizedThumb(project.thumbnailUrl);
+            <>
+              {/* Compact 4-Column Full-Bleed Shadow Card Grid (2 rows = 8 videos by default) */}
+              <motion.div
+                layout
+                className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+              >
+                <AnimatePresence mode="popLayout">
+                  {visibleProjects.map((project, idx) => {
+                    const thumbSrc =
+                      project.optimizedThumbnailUrl ||
+                      getCloudinaryOptimizedThumb(project.thumbnailUrl);
+                    const CatIcon = getIconComponent(CATEGORY_ICON_KEYS[project.category] || 'Film');
 
-                  return (
-                    <motion.article
-                      layout
-                      key={project._id}
-                      initial={{ opacity: 0, y: 20, scale: 0.96 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.92 }}
-                      transition={{
-                        duration: 0.45,
-                        delay: Math.min(idx * 0.05, 0.3),
-                        ease: CINEMATIC_EASE,
-                      }}
-                      whileHover={{ y: -5 }}
-                      className="card-sheen group flex flex-col overflow-hidden rounded-xl border border-[#263449] bg-[#151F30] transition-colors duration-200 hover:border-[#3B82F6]/60"
-                    >
-                      <button
+                    return (
+                      <motion.button
+                        layout
+                        key={project._id}
                         type="button"
                         onClick={() => setSelectedProject(project)}
-                        className="relative aspect-video w-full overflow-hidden bg-[#080D18] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]"
                         aria-label={`Play preview for ${project.title}`}
+                        initial={{ opacity: 0, y: 16, scale: 0.97 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.94 }}
+                        transition={{
+                          duration: 0.35,
+                          delay: Math.min((idx % LOAD_MORE_STEP) * 0.04, 0.24),
+                          ease: CINEMATIC_EASE,
+                        }}
+                        whileHover={{ y: -3 }}
+                        className="group relative block aspect-[16/10] w-full overflow-hidden rounded-2xl border border-[#263449] bg-[#080D18] text-left shadow-xl shadow-black/40 transition-all duration-300 hover:border-[#3B82F6]/60 hover:shadow-2xl hover:shadow-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]"
                       >
+                        {/* Full-Bleed Thumbnail: Subtle B&W at rest -> Full Color on hover */}
                         <img
                           src={thumbSrc}
                           alt={project.title}
                           loading="lazy"
-                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-108"
+                          className="absolute inset-0 h-full w-full scale-100 object-cover grayscale brightness-90 contrast-105 transition-all duration-500 ease-out group-hover:scale-105 group-hover:grayscale-0 group-hover:brightness-100"
                         />
-                        <div className="absolute inset-0 flex items-center justify-center bg-[#080D18]/35 transition-colors duration-300 group-hover:bg-[#080D18]/50">
-                          <span className="flex h-13 w-13 items-center justify-center rounded-full border border-white/25 bg-[#080D18]/75 text-white transition-all duration-300 group-hover:scale-115 group-hover:border-[#3B82F6] group-hover:bg-[#3B82F6] group-hover:shadow-lg group-hover:shadow-[#3B82F6]/30">
-                            <Play className="ml-0.5 h-5 w-5 fill-current" />
-                          </span>
-                        </div>
 
+                        {/* Deep Black Shadow Overlay (exact Services card treatment) */}
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/65 to-black/15 opacity-95 transition-opacity duration-500 group-hover:opacity-65"
+                        />
+
+                        {/* Top-Left Subtle Featured Star Badge */}
                         {project.featured && (
-                          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md border border-[#3B82F6]/40 bg-[#080D18]/85 px-2 py-1 text-[11px] font-semibold text-[#60A5FA] backdrop-blur-sm">
-                            <Star className="h-3 w-3 fill-current" />
+                          <span className="absolute left-3 top-3 z-10 inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-black/75 px-2.5 py-0.5 text-[10px] font-semibold text-amber-300 backdrop-blur-sm">
+                            <Star className="h-2.5 w-2.5 fill-current" />
                             Featured
                           </span>
                         )}
-                      </button>
 
-                      <div className="flex flex-1 flex-col p-5">
-                        <span className="text-xs font-medium text-[#60A5FA]">
-                          {project.category}
-                        </span>
-                        <h3 className="mt-1.5 line-clamp-1 text-base font-semibold text-[#F8FAFC]">
-                          {project.title}
-                        </h3>
-                        <p className="mt-2 line-clamp-2 flex-1 text-sm leading-relaxed text-[#CBD5E1]">
-                          {project.description}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedProject(project)}
-                          className="mt-4 inline-flex items-center gap-1.5 self-start text-sm font-medium text-[#F8FAFC] transition-colors hover:text-[#60A5FA]"
+                        {/* Top-Right Compact Circular Black Play Button */}
+                        <span
+                          aria-hidden="true"
+                          className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black text-white shadow-lg shadow-black/60 ring-1 ring-white/15 transition-all duration-300 group-hover:scale-110 group-hover:bg-black/95 group-hover:ring-[#60A5FA]/70"
                         >
-                          <Play className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                          Watch Preview
-                        </button>
-                      </div>
-                    </motion.article>
-                  );
-                })}
-              </AnimatePresence>
-            </motion.div>
+                          <Play className="ml-0.5 h-3.5 w-3.5 fill-current transition-colors group-hover:text-[#60A5FA]" />
+                        </span>
+
+                        {/* Bottom Content Inside Black Shadow */}
+                        <div className="absolute inset-x-0 bottom-0 z-10 p-4">
+                          <div className="mb-1.5 inline-flex items-center gap-1.5">
+                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-black/60 text-[#60A5FA] backdrop-blur-sm">
+                              <CatIcon className="h-3 w-3" />
+                            </span>
+                            <span className="text-[11px] font-medium text-slate-200/90">
+                              {project.category}
+                            </span>
+                          </div>
+
+                          <h3 className="line-clamp-1 font-display text-base font-extrabold leading-tight tracking-tight text-white drop-shadow-sm">
+                            {project.title}
+                          </h3>
+
+                          {project.description && (
+                            <p className="mt-1 line-clamp-1 text-[11px] leading-relaxed text-slate-200/85">
+                              {project.description}
+                            </p>
+                          )}
+                        </div>
+                      </motion.button>
+                    );
+                  })}
+                </AnimatePresence>
+              </motion.div>
+
+              {/* View More / Show Less Control */}
+              {(hasMore || canCollapse) && (
+                <div className="mt-8 flex justify-center">
+                  {hasMore ? (
+                    <motion.button
+                      type="button"
+                      whileHover={{ y: -1, scale: 1.02 }}
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => setVisibleCount((prev) => prev + LOAD_MORE_STEP)}
+                      className="inline-flex items-center gap-2 rounded-xl border border-[#263449] bg-[#151F30] px-6 py-2.5 text-sm font-semibold text-[#F8FAFC] transition-colors hover:border-[#3B82F6]/60 hover:bg-[#3B82F6]/15 hover:text-[#60A5FA]"
+                    >
+                      View More Videos
+                      <span className="rounded-full bg-[#080D18] px-2 py-0.5 font-mono text-[11px] text-[#60A5FA]">
+                        +{remainingCount}
+                      </span>
+                      <ChevronDown className="h-4 w-4" />
+                    </motion.button>
+                  ) : (
+                    <motion.button
+                      type="button"
+                      whileHover={{ y: -1, scale: 1.02 }}
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => setVisibleCount(INITIAL_VISIBLE)}
+                      className="inline-flex items-center gap-2 rounded-xl border border-[#263449] bg-[#151F30] px-6 py-2.5 text-sm font-semibold text-[#CBD5E1] transition-colors hover:border-[#3B82F6]/60 hover:text-[#F8FAFC]"
+                    >
+                      Show Less
+                      <ChevronUp className="h-4 w-4" />
+                    </motion.button>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
