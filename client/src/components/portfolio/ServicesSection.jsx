@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, ArrowUpRight, Layers } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Layers, Play, X } from 'lucide-react';
 import { useProfile } from '../../context/ProfileContext';
 import { getIconComponent } from '../../utils/iconMap';
 import Loader from '../common/Loader';
@@ -26,10 +26,10 @@ const formatAspectLabel = (width, height) => {
 };
 
 /**
- * Computes a viewport-clamped target rectangle centered over the hovered card
+ * Computes a viewport-clamped target rectangle centered over the card
  * that matches the video's exact native aspect ratio (zero cropping, zero overflow).
  */
-const computeTargetRect = (originRect, videoWidth, videoHeight) => {
+const computeTargetRect = (originRect, videoWidth, videoHeight, pinned = false) => {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const pad = 24;
@@ -42,9 +42,8 @@ const computeTargetRect = (originRect, videoWidth, videoHeight) => {
   const isPortrait = nativeRatio < 0.9;
   const isSquare = nativeRatio >= 0.9 && nativeRatio <= 1.15;
 
-  // Target comfortable viewing dimensions based on orientation
-  const maxW = Math.min(vw - pad * 2, isPortrait ? 390 : isSquare ? 480 : 720);
-  const maxH = Math.min(vh - pad * 2, isPortrait ? 640 : isSquare ? 480 : 440);
+  const maxW = Math.min(vw - pad * 2, isPortrait ? 390 : isSquare ? 480 : 760);
+  const maxH = Math.min(vh - pad * 2, isPortrait ? 650 : isSquare ? 480 : 460);
 
   let width = maxW;
   let height = width / nativeRatio;
@@ -54,7 +53,6 @@ const computeTargetRect = (originRect, videoWidth, videoHeight) => {
     width = height * nativeRatio;
   }
 
-  // Never shrink below the card's starting width for landscape previews
   if (!isPortrait && width < originRect.width) {
     width = Math.min(originRect.width, vw - pad * 2);
     height = width / nativeRatio;
@@ -64,25 +62,28 @@ const computeTargetRect = (originRect, videoWidth, videoHeight) => {
     }
   }
 
-  const centerX = originRect.left + originRect.width / 2;
-  const centerY = originRect.top + originRect.height / 2;
+  const centerX = pinned ? vw / 2 : originRect.left + originRect.width / 2;
+  const centerY = pinned ? vh / 2 : originRect.top + originRect.height / 2;
 
   let left = centerX - width / 2;
   let top = centerY - height / 2;
 
-  // Clamp cleanly inside the viewport
   left = Math.max(pad, Math.min(left, vw - width - pad));
   top = Math.max(pad, Math.min(top, vh - height - pad));
 
   return { left, top, width, height };
 };
 
+const HOVER_INTENT_MS = 160;
+
 const ServicesSection = ({ onSelectService }) => {
   const { services, loadingServices } = useProfile();
   const [videoDims, setVideoDims] = useState({});
   const [preview, setPreview] = useState(null);
+  const cardRefs = useRef({});
   const videoRefs = useRef({});
   const floatingVideoRef = useRef(null);
+  const hoverTimerRef = useRef(null);
   const canHoverRef = useRef(true);
 
   useEffect(() => {
@@ -91,30 +92,48 @@ const ServicesSection = ({ onSelectService }) => {
     }
   }, []);
 
-  const closePreview = useCallback(() => {
-    setPreview(null);
+  const clearHoverTimer = useCallback(() => {
+    if (hoverTimerRef.current) {
+      clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
   }, []);
 
-  // Dismiss expanded preview on scroll, resize, or Escape key
+  const closePreview = useCallback(() => {
+    clearHoverTimer();
+    setPreview(null);
+  }, [clearHoverTimer]);
+
+  // Cancel pending hover timers on scroll and dismiss unpinned previews on scroll/resize/Esc
   useEffect(() => {
-    if (!preview) return undefined;
-    const onDismiss = () => setPreview(null);
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') setPreview(null);
+    const onScroll = () => {
+      clearHoverTimer();
+      setPreview((prev) => (prev && !prev.pinned ? null : prev));
     };
-    window.addEventListener('scroll', onDismiss, { passive: true });
-    window.addEventListener('resize', onDismiss);
+    const onResize = () => {
+      clearHoverTimer();
+      setPreview(null);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        clearHoverTimer();
+        setPreview(null);
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      window.removeEventListener('scroll', onDismiss);
-      window.removeEventListener('resize', onDismiss);
+      clearHoverTimer();
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [preview]);
+  }, [clearHoverTimer]);
 
-  // Sync floating preview video playback timestamp seamlessly from the card video
+  // Sync floating preview video playback seamlessly from the card video
   useEffect(() => {
-    if (!preview || !floatingVideoRef.current) return;
+    if (!preview || !floatingVideoRef.current) return undefined;
     const el = floatingVideoRef.current;
     const startAt = preview.startTime || 0;
     const syncTime = () => {
@@ -129,11 +148,10 @@ const ServicesSection = ({ onSelectService }) => {
     };
     if (el.readyState >= 1) {
       syncTime();
-    } else {
-      el.addEventListener('loadedmetadata', syncTime, { once: true });
-      return () => el.removeEventListener('loadedmetadata', syncTime);
+      return undefined;
     }
-    return undefined;
+    el.addEventListener('loadedmetadata', syncTime, { once: true });
+    return () => el.removeEventListener('loadedmetadata', syncTime);
   }, [preview]);
 
   const handleVideoLoaded = (serviceId, e) => {
@@ -146,28 +164,57 @@ const ServicesSection = ({ onSelectService }) => {
     });
   };
 
-  const handleCardEnter = (service, e) => {
+  const openPreview = useCallback(
+    (service, { pinned = false } = {}) => {
+      if (!service.videoUrl) return;
+      const cardEl = cardRefs.current[service._id];
+      const videoEl = videoRefs.current[service._id];
+      if (!cardEl) return;
+
+      const rect = cardEl.getBoundingClientRect();
+      const width = videoEl?.videoWidth || videoDims[service._id]?.width || 0;
+      const height = videoEl?.videoHeight || videoDims[service._id]?.height || 0;
+
+      const origin = {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+      };
+      const target = computeTargetRect(origin, width, height, pinned);
+
+      setPreview({
+        service,
+        origin,
+        target,
+        pinned,
+        ratioLabel: formatAspectLabel(width, height),
+        startTime: videoEl?.currentTime || 0,
+      });
+    },
+    [videoDims]
+  );
+
+  // Only triggers after lingering 160ms on the icon/title strip (prevents scroll popups)
+  const handleTriggerEnter = (service) => {
     if (!canHoverRef.current || !service.videoUrl) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const videoEl = videoRefs.current[service._id];
-    const width = videoEl?.videoWidth || videoDims[service._id]?.width || 0;
-    const height = videoEl?.videoHeight || videoDims[service._id]?.height || 0;
+    clearHoverTimer();
+    hoverTimerRef.current = setTimeout(() => {
+      hoverTimerRef.current = null;
+      openPreview(service, { pinned: false });
+    }, HOVER_INTENT_MS);
+  };
 
-    const origin = {
-      left: rect.left,
-      top: rect.top,
-      width: rect.width,
-      height: rect.height,
-    };
-    const target = computeTargetRect(origin, width, height);
+  const handleTriggerLeave = () => {
+    clearHoverTimer();
+  };
 
-    setPreview({
-      service,
-      origin,
-      target,
-      ratioLabel: formatAspectLabel(width, height),
-      startTime: videoEl?.currentTime || 0,
-    });
+  const handleIconClick = (service, e) => {
+    if (!service.videoUrl) return;
+    e.preventDefault();
+    e.stopPropagation();
+    clearHoverTimer();
+    openPreview(service, { pinned: true });
   };
 
   const handleFloatingMetadata = (e) => {
@@ -175,7 +222,7 @@ const ServicesSection = ({ onSelectService }) => {
     if (!videoWidth || !videoHeight) return;
     setPreview((prev) => {
       if (!prev) return null;
-      const nextTarget = computeTargetRect(prev.origin, videoWidth, videoHeight);
+      const nextTarget = computeTargetRect(prev.origin, videoWidth, videoHeight, prev.pinned);
       const nextLabel = formatAspectLabel(videoWidth, videoHeight);
       if (
         prev.ratioLabel === nextLabel &&
@@ -202,8 +249,8 @@ const ServicesSection = ({ onSelectService }) => {
             Video Editing Services
           </h2>
           <p className="mt-3 text-base text-[#CBD5E1]">
-            Hover any card to expand its full-color preview video in its original aspect ratio.
-            Click to start a project inquiry for that service.
+            Hover or click the icon &amp; title on any card to expand its full video in its
+            original size. Click the card or arrow to start a project.
           </p>
         </Reveal>
 
@@ -231,11 +278,14 @@ const ServicesSection = ({ onSelectService }) => {
                 return (
                   <StaggerItem key={service._id}>
                     <a
+                      ref={(el) => {
+                        if (el) cardRefs.current[service._id] = el;
+                        else delete cardRefs.current[service._id];
+                      }}
                       href={`/start-project?service=${encodeURIComponent(service.title)}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => onSelectService?.(service.title)}
-                      onMouseEnter={(e) => handleCardEnter(service, e)}
                       aria-label={`Start a project brief for ${service.title}`}
                       className={`group relative block aspect-[16/10] min-h-[260px] w-full overflow-hidden rounded-2xl border border-[#263449] bg-[#101827] shadow-xl shadow-black/40 transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA] ${
                         isExpanded
@@ -243,7 +293,7 @@ const ServicesSection = ({ onSelectService }) => {
                           : 'hover:-translate-y-1 hover:border-[#3B82F6]/60 hover:shadow-2xl hover:shadow-black/60'
                       }`}
                     >
-                      {/* Background Media: Looping Muted Video */}
+                      {/* Background Media: Looping Muted Video (smooth in-card B&W -> color on hover) */}
                       {hasVideo ? (
                         <video
                           ref={(el) => {
@@ -286,12 +336,51 @@ const ServicesSection = ({ onSelectService }) => {
 
                       {/* Foreground Title & Description */}
                       <div className="absolute inset-x-0 bottom-0 z-10 p-5 sm:p-6">
-                        <div className="mb-2.5 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-black/55 text-[#60A5FA] backdrop-blur-sm">
-                          <Icon className="h-4 w-4" />
+                        {/* Targeted Actual-Size Preview Trigger Zone: Icon + Title ONLY */}
+                        <div
+                          onMouseEnter={() => handleTriggerEnter(service)}
+                          onMouseLeave={handleTriggerLeave}
+                          className="inline-flex max-w-full flex-col items-start"
+                        >
+                          <button
+                            type="button"
+                            onClick={(e) => handleIconClick(service, e)}
+                            disabled={!hasVideo}
+                            title={
+                              hasVideo
+                                ? `Preview full ${service.title} video`
+                                : service.title
+                            }
+                            aria-label={
+                              hasVideo
+                                ? `Open full-size video preview for ${service.title}`
+                                : service.title
+                            }
+                            className={`mb-2.5 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-black/65 text-[#60A5FA] backdrop-blur-sm transition-all duration-200 ${
+                              hasVideo
+                                ? 'cursor-pointer hover:scale-110 hover:border-[#60A5FA]/70 hover:bg-[#3B82F6]/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]'
+                                : 'cursor-default'
+                            }`}
+                          >
+                            {hasVideo ? (
+                              <span className="relative flex items-center justify-center">
+                                <Icon className="h-4 w-4 transition-opacity duration-200 group-hover:opacity-0" />
+                                <Play className="absolute h-3.5 w-3.5 fill-current opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
+                              </span>
+                            ) : (
+                              <Icon className="h-4 w-4" />
+                            )}
+                          </button>
+
+                          <h3
+                            className={`font-display text-xl font-extrabold leading-tight tracking-tight text-white drop-shadow-sm transition-colors sm:text-2xl ${
+                              hasVideo ? 'hover:text-[#60A5FA]' : ''
+                            }`}
+                          >
+                            {service.title}
+                          </h3>
                         </div>
-                        <h3 className="font-display text-xl font-extrabold leading-tight tracking-tight text-white drop-shadow-sm sm:text-2xl">
-                          {service.title}
-                        </h3>
+
                         <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-200/90 sm:text-sm">
                           {service.description}
                         </p>
@@ -305,41 +394,39 @@ const ServicesSection = ({ onSelectService }) => {
         </div>
       </div>
 
-      {/* Floating Aspect-Ratio Morph Preview Overlay (zero layout shift, uncropped native video) */}
+      {/* Floating Actual-Size Video Preview Overlay (triggered only from icon/title) */}
       {typeof document !== 'undefined' &&
         createPortal(
           <AnimatePresence>
             {preview && (
               <>
-                {/* Subtle Backdrop Dim */}
+                {/* Backdrop (click outside to close when pinned) */}
                 <motion.div
                   key="service-preview-backdrop"
                   aria-hidden="true"
+                  onClick={preview.pinned ? closePreview : undefined}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  transition={{ duration: 0.22, ease: CINEMATIC_EASE }}
-                  className="pointer-events-none fixed inset-0 z-40 bg-black/55 backdrop-blur-[2px]"
+                  transition={{ duration: 0.2, ease: CINEMATIC_EASE }}
+                  className={`fixed inset-0 z-40 bg-black/65 backdrop-blur-[2px] ${
+                    preview.pinned ? 'cursor-pointer' : 'pointer-events-none'
+                  }`}
                 />
 
-                {/* Morphing Video Container */}
-                <motion.a
-                  key={`service-preview-${preview.service._id}`}
-                  href={`/start-project?service=${encodeURIComponent(preview.service.title)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => {
-                    onSelectService?.(preview.service.title);
-                    closePreview();
-                  }}
-                  onMouseLeave={closePreview}
-                  aria-label={`Open project brief for ${preview.service.title}`}
+                {/* Morphing Full-Ratio Video Frame */}
+                <motion.div
+                  key={`service-preview-${preview.service._id}-${preview.pinned ? 'p' : 'h'}`}
+                  role={preview.pinned ? 'dialog' : undefined}
+                  aria-modal={preview.pinned ? true : undefined}
+                  aria-label={`${preview.service.title} full video preview`}
+                  onMouseLeave={!preview.pinned ? closePreview : undefined}
                   initial={{
                     left: preview.origin.left,
                     top: preview.origin.top,
                     width: preview.origin.width,
                     height: preview.origin.height,
-                    opacity: 0.88,
+                    opacity: 0.9,
                   }}
                   animate={{
                     left: preview.target.left,
@@ -355,44 +442,68 @@ const ServicesSection = ({ onSelectService }) => {
                     height: preview.origin.height,
                     opacity: 0,
                   }}
-                  transition={{ duration: 0.34, ease: CINEMATIC_EASE }}
-                  className="fixed z-50 block overflow-hidden rounded-2xl border border-white/25 bg-black shadow-[0_28px_90px_rgba(0,0,0,0.88)] ring-1 ring-[#60A5FA]/40"
+                  transition={{ duration: 0.32, ease: CINEMATIC_EASE }}
+                  className="fixed z-50 overflow-hidden rounded-2xl border border-white/25 bg-black shadow-[0_28px_90px_rgba(0,0,0,0.9)] ring-1 ring-[#60A5FA]/45"
                 >
                   <video
                     ref={floatingVideoRef}
                     src={preview.service.videoUrl}
                     autoPlay
-                    muted
+                    muted={!preview.pinned}
+                    controls={preview.pinned}
                     loop
                     playsInline
                     onLoadedMetadata={handleFloatingMetadata}
-                    className="h-full w-full object-contain bg-black"
+                    className="h-full w-full bg-black object-contain"
                   />
 
-                  {/* Top-right Ratio Badge & Action Arrow */}
-                  <div className="pointer-events-none absolute right-3 top-3 flex items-center gap-2">
+                  {/* Top-right Ratio Badge & Close / Open Controls */}
+                  <div className="absolute right-3 top-3 z-10 flex items-center gap-2">
                     {preview.ratioLabel && (
-                      <span className="rounded-full border border-white/20 bg-black/70 px-2.5 py-1 font-mono text-[11px] font-semibold text-white backdrop-blur-md">
+                      <span className="rounded-full border border-white/20 bg-black/75 px-2.5 py-1 font-mono text-[11px] font-semibold text-white backdrop-blur-md">
                         {preview.ratioLabel}
                       </span>
                     )}
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/75 text-white shadow-lg backdrop-blur-md">
-                      <ArrowUpRight className="h-4 w-4" />
-                    </span>
+                    {preview.pinned ? (
+                      <button
+                        type="button"
+                        onClick={closePreview}
+                        aria-label="Close video preview"
+                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/80 text-white shadow-lg backdrop-blur-md transition-colors hover:border-red-400/60 hover:bg-red-500/20"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    ) : (
+                      <a
+                        href={`/start-project?service=${encodeURIComponent(preview.service.title)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => {
+                          onSelectService?.(preview.service.title);
+                          closePreview();
+                        }}
+                        aria-label={`Start project for ${preview.service.title}`}
+                        className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/75 text-white shadow-lg backdrop-blur-md transition-colors hover:border-[#60A5FA]/70 hover:text-[#60A5FA]"
+                      >
+                        <ArrowUpRight className="h-4 w-4" />
+                      </a>
+                    )}
                   </div>
 
-                  {/* Minimal Bottom Gradient Label */}
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-4 pb-3.5 pt-10">
-                    <div className="flex items-end justify-between gap-3">
-                      <p className="truncate font-display text-sm font-bold text-white sm:text-base">
-                        {preview.service.title}
-                      </p>
-                      <span className="shrink-0 text-[11px] font-semibold text-[#60A5FA]">
-                        Start Project &rarr;
-                      </span>
+                  {/* Minimal Bottom Bar (hidden when pinned so native controls stay unobstructed) */}
+                  {!preview.pinned && (
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-4 pb-3.5 pt-10">
+                      <div className="flex items-end justify-between gap-3">
+                        <p className="truncate font-display text-sm font-bold text-white sm:text-base">
+                          {preview.service.title}
+                        </p>
+                        <span className="shrink-0 text-[11px] font-semibold text-[#60A5FA]">
+                          Click icon to lock
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                </motion.a>
+                  )}
+                </motion.div>
               </>
             )}
           </AnimatePresence>,
