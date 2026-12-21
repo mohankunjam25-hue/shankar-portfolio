@@ -29,6 +29,7 @@ import { getErrorMessage } from '../../services/apiClient';
 import { formatDate, getCloudinaryOptimizedThumb } from '../../utils/contact';
 import { useProfile } from '../../context/ProfileContext';
 import { useAuth } from '../../context/AuthContext';
+import { adminPath } from '../../utils/appMode';
 import { subscribeLiveSync } from '../../utils/liveSync';
 import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
@@ -153,28 +154,28 @@ const AdminDashboard = () => {
       value: stats.totalProjects ?? 0,
       sub: `${stats.featuredProjects ?? 0} marked featured`,
       icon: Film,
-      to: '/admin/projects',
+      to: adminPath('projects'),
     },
     {
       label: 'Published Live',
       value: stats.publishedProjects ?? 0,
       sub: `${Math.max(0, (stats.totalProjects ?? 0) - (stats.publishedProjects ?? 0))} in drafts`,
       icon: Eye,
-      to: '/admin/projects',
+      to: adminPath('projects'),
     },
     {
       label: 'Editing Services',
       value: stats.totalServices ?? 0,
       sub: `${stats.activeServices ?? 0} active publicly`,
       icon: Layers,
-      to: '/admin/services',
+      to: adminPath('services'),
     },
     {
       label: 'New Inquiries',
       value: stats.newInquiries ?? 0,
       sub: `${stats.totalInquiries ?? 0} total received`,
       icon: Inbox,
-      to: '/admin/inquiries',
+      to: adminPath('inquiries'),
       highlight: (stats.newInquiries ?? 0) > 0,
     },
   ];
@@ -236,7 +237,7 @@ const AdminDashboard = () => {
             Refresh
           </button>
           <Link
-            to="/admin/projects"
+            to={adminPath('projects')}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#3B82F6] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#2563EB]"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -280,7 +281,7 @@ const AdminDashboard = () => {
       {/* Project Brief Review Pipeline (Live MongoDB Counts) */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Link
-          to="/admin/inquiries"
+          to={adminPath('inquiries')}
           className={`flex items-center justify-between rounded-xl border px-4 py-3 text-xs transition-colors ${
             (stats.needsClarification ?? 0) > 0
               ? 'border-amber-500/40 bg-amber-500/10 hover:border-amber-400'
@@ -301,7 +302,7 @@ const AdminDashboard = () => {
         </Link>
 
         <Link
-          to="/admin/inquiries"
+          to={adminPath('inquiries')}
           className="flex items-center justify-between rounded-xl border border-[#263449] bg-[#101827] px-4 py-3 text-xs transition-colors hover:border-[#3B82F6]/50"
         >
           <span className="flex items-center gap-2.5">
@@ -314,7 +315,7 @@ const AdminDashboard = () => {
         </Link>
 
         <Link
-          to="/admin/inquiries"
+          to={adminPath('inquiries')}
           className="flex items-center justify-between rounded-xl border border-[#263449] bg-[#101827] px-4 py-3 text-xs transition-colors hover:border-[#3B82F6]/50"
         >
           <span className="flex items-center gap-2.5">
@@ -430,7 +431,7 @@ const AdminDashboard = () => {
               <p className="text-xs text-[#CBD5E1]">Latest project leads submitted publicly</p>
             </div>
             <Link
-              to="/admin/inquiries"
+              to={adminPath('inquiries')}
               className="inline-flex items-center gap-1 rounded-lg border border-[#263449] bg-[#151F30] px-3 py-1.5 text-xs font-medium text-[#60A5FA] transition-colors hover:border-[#3B82F6]/50"
             >
               View all
@@ -545,7 +546,7 @@ const AdminDashboard = () => {
             </div>
 
             <Link
-              to="/admin/profile"
+              to={adminPath('profile')}
               className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-[#263449] bg-[#151F30] px-4 py-2 text-xs font-semibold text-[#F8FAFC] transition-colors hover:border-[#3B82F6]/60 hover:text-[#60A5FA]"
             >
               <UserCircle className="h-3.5 w-3.5" />
@@ -558,7 +559,7 @@ const AdminDashboard = () => {
             <h2 className="text-sm font-semibold text-[#F8FAFC]">Quick Actions</h2>
             <div className="mt-3 space-y-2">
               <Link
-                to="/admin/projects"
+                to={adminPath('projects')}
                 className="flex items-center justify-between rounded-xl border border-[#263449] bg-[#151F30]/50 px-3.5 py-2.5 text-xs font-medium text-[#F8FAFC] transition-colors hover:border-[#3B82F6]/50"
               >
                 <span className="flex items-center gap-2.5">
@@ -568,7 +569,7 @@ const AdminDashboard = () => {
                 <ArrowRight className="h-3.5 w-3.5 text-[#CBD5E1]" />
               </Link>
               <Link
-                to="/admin/services"
+                to={adminPath('services')}
                 className="flex items-center justify-between rounded-xl border border-[#263449] bg-[#151F30]/50 px-3.5 py-2.5 text-xs font-medium text-[#F8FAFC] transition-colors hover:border-[#3B82F6]/50"
               >
                 <span className="flex items-center gap-2.5">

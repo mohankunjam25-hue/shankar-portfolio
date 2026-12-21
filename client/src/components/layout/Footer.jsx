@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Mail,
@@ -286,13 +285,6 @@ const Footer = () => {
           </p>
 
           <div className="flex items-center gap-4">
-            <Link
-              to="/admin"
-              className="rounded-md border border-[#263449] bg-[#101827] px-3 py-1 text-[11px] font-medium text-[#CBD5E1] transition-colors hover:border-[#3B82F6]/50 hover:text-[#60A5FA]"
-            >
-              Admin Portal
-            </Link>
-
             <motion.button
               type="button"
               onClick={scrollToTop}

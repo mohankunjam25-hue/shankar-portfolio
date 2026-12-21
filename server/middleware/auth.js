@@ -46,7 +46,12 @@ const getCookieOptions = () => {
   };
 };
 
+const isAdminAuthDisabled = () => process.env.ALLOW_ADMIN_AUTH === 'false';
+
 const requireAuth = async (req, _res, next) => {
+  if (isAdminAuthDisabled()) {
+    return next(new AppError('Route not found.', 404));
+  }
   try {
     const token = extractToken(req);
     if (!token) {
@@ -74,6 +79,9 @@ const requireAdmin = (req, _res, next) => {
 };
 
 const optionalAuth = async (req, _res, next) => {
+  if (isAdminAuthDisabled()) {
+    return next();
+  }
   try {
     const token = extractToken(req);
     if (!token) return next();

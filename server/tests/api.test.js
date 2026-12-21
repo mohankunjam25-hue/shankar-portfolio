@@ -882,4 +882,45 @@ describe('Shankar Portfolio API Integration Tests', () => {
     const afterLogout = await agent.get('/api/auth/me');
     assert.equal(afterLogout.status, 401);
   });
+
+  it('blocks all admin auth, upload, and write endpoints when ALLOW_ADMIN_AUTH=false', async () => {
+    const prevAllow = process.env.ALLOW_ADMIN_AUTH;
+    const prevNoindex = process.env.NOINDEX;
+    process.env.ALLOW_ADMIN_AUTH = 'false';
+    process.env.NOINDEX = 'true';
+
+    // Fresh require so app.js picks up ALLOW_ADMIN_AUTH=false and NOINDEX=true
+    const appPath = require.resolve('../app');
+    delete require.cache[appPath];
+    const publicOnlyApp = require('../app');
+
+    try {
+      const loginRes = await request(publicOnlyApp)
+        .post('/api/auth/login')
+        .send({ email: 'admin@test.local', password: 'StrongTestPassword123!' });
+      assert.equal(loginRes.status, 404);
+
+      const adminMeRes = await request(publicOnlyApp).get('/api/auth/me');
+      assert.equal(adminMeRes.status, 404);
+
+      const overviewRes = await request(publicOnlyApp).get('/api/admin/overview');
+      assert.equal(overviewRes.status, 404);
+
+      const uploadRes = await request(publicOnlyApp).post('/api/upload/signature').send({});
+      assert.equal(uploadRes.status, 404);
+
+      const putProfileRes = await request(publicOnlyApp).put('/api/profile').send({ name: 'Hacked' });
+      assert.equal(putProfileRes.status, 404);
+
+      // Public reads remain open and X-Robots-Tag header is set when NOINDEX=true
+      const profileRes = await request(publicOnlyApp).get('/api/profile');
+      assert.equal(profileRes.status, 200);
+      assert.equal(profileRes.headers['x-robots-tag'], 'noindex, nofollow, noarchive');
+    } finally {
+      process.env.ALLOW_ADMIN_AUTH = prevAllow;
+      if (prevNoindex === undefined) delete process.env.NOINDEX;
+      else process.env.NOINDEX = prevNoindex;
+      delete require.cache[appPath];
+    }
+  });
 });

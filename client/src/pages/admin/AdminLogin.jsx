@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getErrorMessage } from '../../services/apiClient';
+import { adminPath, IS_ADMIN_ONLY, PUBLIC_SITE_URL } from '../../utils/appMode';
 import { CINEMATIC_EASE } from '../../components/common/MotionPrimitives';
 
 const STUDIO_HIGHLIGHTS = [
@@ -45,7 +46,7 @@ const AdminLogin = () => {
 
   useEffect(() => {
     if (!loading && isAuthenticated) {
-      navigate('/admin', { replace: true });
+      navigate(adminPath(), { replace: true });
     }
   }, [isAuthenticated, loading, navigate]);
 
@@ -56,7 +57,7 @@ const AdminLogin = () => {
         email: values.email.trim(),
         password: values.password,
       });
-      navigate('/admin', { replace: true });
+      navigate(adminPath(), { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, 'Invalid email or password.'));
     }
@@ -76,15 +77,32 @@ const AdminLogin = () => {
 
       {/* Left Brand Panel (Desktop) */}
       <div className="relative hidden w-1/2 flex-col justify-between border-r border-[#263449] bg-[#0C1322] p-12 lg:flex xl:p-16">
-        <Link to="/" className="inline-flex items-center gap-3 self-start">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3B82F6]/30 bg-[#3B82F6]/15 text-[#60A5FA]">
-            <Film className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="font-display text-base font-bold">Shankar Studio</p>
-            <p className="text-xs text-[#CBD5E1]">Portfolio Management CMS</p>
-          </div>
-        </Link>
+        {IS_ADMIN_ONLY && PUBLIC_SITE_URL ? (
+          <a
+            href={PUBLIC_SITE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-3 self-start"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3B82F6]/30 bg-[#3B82F6]/15 text-[#60A5FA]">
+              <Film className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="font-display text-base font-bold">Shankar Studio</p>
+              <p className="text-xs text-[#CBD5E1]">Portfolio Management CMS</p>
+            </div>
+          </a>
+        ) : (
+          <Link to={adminPath()} className="inline-flex items-center gap-3 self-start">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3B82F6]/30 bg-[#3B82F6]/15 text-[#60A5FA]">
+              <Film className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="font-display text-base font-bold">Shankar Studio</p>
+              <p className="text-xs text-[#CBD5E1]">Portfolio Management CMS</p>
+            </div>
+          </Link>
+        )}
 
         <div className="max-w-md">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#263449] bg-[#101827] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#60A5FA]">
@@ -233,15 +251,29 @@ const AdminLogin = () => {
             </div>
           </form>
 
-          <div className="mt-6 text-center lg:text-left">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 text-sm text-[#CBD5E1] transition-colors hover:text-[#60A5FA]"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to public portfolio
-            </Link>
-          </div>
+          {(!IS_ADMIN_ONLY || PUBLIC_SITE_URL) && (
+            <div className="mt-6 text-center lg:text-left">
+              {IS_ADMIN_ONLY ? (
+                <a
+                  href={PUBLIC_SITE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm text-[#CBD5E1] transition-colors hover:text-[#60A5FA]"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Open public portfolio
+                </a>
+              ) : (
+                <Link
+                  to="/"
+                  className="inline-flex items-center gap-1.5 text-sm text-[#CBD5E1] transition-colors hover:text-[#60A5FA]"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Back to public portfolio
+                </Link>
+              )}
+            </div>
+          )}
         </motion.div>
       </div>
     </div>

@@ -1,13 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { authApi } from '../services/portfolioService';
+import { ADMIN_ENABLED } from '../utils/appMode';
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [admin, setAdmin] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(ADMIN_ENABLED);
 
   const checkSession = useCallback(async () => {
+    if (!ADMIN_ENABLED) {
+      setAdmin(null);
+      setLoading(false);
+      return;
+    }
     try {
       const res = await authApi.me();
       setAdmin(res?.data?.admin || null);

@@ -16,22 +16,23 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { adminApi } from '../services/portfolioService';
 import { subscribeLiveSync } from '../utils/liveSync';
+import { adminPath, IS_ADMIN_ONLY, PUBLIC_SITE_URL } from '../utils/appMode';
 import { CINEMATIC_EASE } from '../components/common/MotionPrimitives';
 
 const ADMIN_NAV = [
-  { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/admin/projects', label: 'Projects', icon: Film },
-  { to: '/admin/services', label: 'Services', icon: Layers },
-  { to: '/admin/profile', label: 'Profile', icon: UserCircle },
-  { to: '/admin/inquiries', label: 'Inquiries', icon: Inbox, showBadge: true },
+  { to: adminPath(), label: 'Overview', icon: LayoutDashboard, end: true },
+  { to: adminPath('projects'), label: 'Projects', icon: Film },
+  { to: adminPath('services'), label: 'Services', icon: Layers },
+  { to: adminPath('profile'), label: 'Profile', icon: UserCircle },
+  { to: adminPath('inquiries'), label: 'Inquiries', icon: Inbox, showBadge: true },
 ];
 
 const PAGE_META = {
-  '/admin': { title: 'Dashboard Overview', subtitle: 'Manage your portfolio, services & client leads' },
-  '/admin/projects': { title: 'Projects Library', subtitle: 'Upload, organize, publish & feature your edits' },
-  '/admin/services': { title: 'Services Catalog', subtitle: 'Configure the editing services shown publicly' },
-  '/admin/profile': { title: 'Profile & Branding', subtitle: 'Live identity, rotating taglines & contact channels' },
-  '/admin/inquiries': { title: 'Client Inquiries', subtitle: 'Track leads, update status & respond quickly' },
+  [adminPath()]: { title: 'Dashboard Overview', subtitle: 'Manage your portfolio, services & client leads' },
+  [adminPath('projects')]: { title: 'Projects Library', subtitle: 'Upload, organize, publish & feature your edits' },
+  [adminPath('services')]: { title: 'Services Catalog', subtitle: 'Configure the editing services shown publicly' },
+  [adminPath('profile')]: { title: 'Profile & Branding', subtitle: 'Live identity, rotating taglines & contact channels' },
+  [adminPath('inquiries')]: { title: 'Client Inquiries', subtitle: 'Track leads, update status & respond quickly' },
 };
 
 const AdminLayout = () => {
@@ -79,10 +80,11 @@ const AdminLayout = () => {
 
   const handleLogout = async () => {
     await logout();
-    navigate('/admin/login', { replace: true });
+    navigate(adminPath('login'), { replace: true });
   };
 
-  const currentMeta = PAGE_META[location.pathname] || PAGE_META['/admin'];
+  const currentMeta = PAGE_META[location.pathname] || PAGE_META[adminPath()];
+  const liveSiteHref = IS_ADMIN_ONLY ? PUBLIC_SITE_URL || '' : '/';
   const initials = (admin?.name || 'SK')
     .split(/\s+/)
     .map((w) => w[0])
@@ -153,7 +155,7 @@ const AdminLayout = () => {
     <div className="min-h-screen bg-[#080D18] text-[#F8FAFC] lg:flex">
       {/* Desktop Sticky Sidebar */}
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-[#263449] bg-[#0C1322] px-4 py-6 lg:flex">
-        <Link to="/admin" className="flex items-center gap-3 px-2">
+        <Link to={adminPath()} className="flex items-center gap-3 px-2">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3B82F6]/30 bg-[#3B82F6]/15 text-[#60A5FA] shadow-sm">
             <Film className="h-5 w-5" />
           </span>
@@ -180,15 +182,19 @@ const AdminLayout = () => {
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <Link
-              to="/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#263449] bg-[#101827] px-2.5 py-2 text-[11px] font-medium text-[#CBD5E1] transition-colors hover:border-[#3B82F6]/50 hover:text-[#F8FAFC]"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              Live Site
-            </Link>
+            {liveSiteHref ? (
+              <a
+                href={liveSiteHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#263449] bg-[#101827] px-2.5 py-2 text-[11px] font-medium text-[#CBD5E1] transition-colors hover:border-[#3B82F6]/50 hover:text-[#F8FAFC]"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Live Site
+              </a>
+            ) : (
+              <span />
+            )}
             <button
               type="button"
               onClick={handleLogout}
@@ -225,18 +231,20 @@ const AdminLayout = () => {
           </div>
 
           <div className="flex shrink-0 items-center gap-2.5">
-            <Link
-              to="/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden items-center gap-1.5 rounded-lg border border-[#263449] bg-[#101827] px-3 py-2 text-xs font-medium text-[#CBD5E1] transition-colors hover:border-[#3B82F6]/50 hover:text-[#F8FAFC] sm:inline-flex"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              View Portfolio
-            </Link>
-            {location.pathname !== '/admin/projects' && (
+            {liveSiteHref && (
+              <a
+                href={liveSiteHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden items-center gap-1.5 rounded-lg border border-[#263449] bg-[#101827] px-3 py-2 text-xs font-medium text-[#CBD5E1] transition-colors hover:border-[#3B82F6]/50 hover:text-[#F8FAFC] sm:inline-flex"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                View Portfolio
+              </a>
+            )}
+            {location.pathname !== adminPath('projects') && (
               <Link
-                to="/admin/projects"
+                to={adminPath('projects')}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#3B82F6] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#2563EB]"
               >
                 <Plus className="h-3.5 w-3.5" />

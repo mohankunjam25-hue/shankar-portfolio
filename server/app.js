@@ -100,15 +100,38 @@ app.get('/api/health', (_req, res) => {
 // General API rate limiting
 app.use('/api', apiLimiter);
 
+// Optional crawler blocking for private standalone admin deployments
+if (process.env.NOINDEX === 'true') {
+  app.use((_req, res, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    next();
+  });
+}
+
 // API Routes
-app.use('/api/auth', authRoutes);
+const adminAuthEnabled = process.env.ALLOW_ADMIN_AUTH !== 'false';
+const blockDisabledAdmin = (_req, res) =>
+  res.status(404).json({ success: false, message: 'Route not found.' });
+
+if (adminAuthEnabled) {
+  app.use('/api/auth', authRoutes);
+} else {
+  app.use('/api/auth', blockDisabledAdmin);
+}
+
 app.use('/api/client-auth', clientAuthRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/services', serviceRoutes);
 app.use('/api/inquiries', inquiryRoutes);
-app.use('/api/upload', uploadRoutes);
-app.use('/api/admin', dashboardRoutes);
+
+if (adminAuthEnabled) {
+  app.use('/api/upload', uploadRoutes);
+  app.use('/api/admin', dashboardRoutes);
+} else {
+  app.use('/api/upload', blockDisabledAdmin);
+  app.use('/api/admin', blockDisabledAdmin);
+}
 
 // 404 & centralized error handling
 app.use(notFoundHandler);
