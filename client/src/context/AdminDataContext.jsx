@@ -17,13 +17,14 @@ import { subscribeLiveSync } from '../utils/liveSync';
 
 const AdminDataContext = createContext(null);
 
-// Keep admin data fresh for 60s before silent background revalidation
-const STALE_MS = 60_000;
+// Keep admin data warm for 5 minutes; mutations & Refresh button update immediately
+const STALE_MS = 5 * 60_000;
 
 export const AdminDataProvider = ({ children }) => {
   const [overview, setOverview] = useState(null);
   const [overviewSyncedAt, setOverviewSyncedAt] = useState(0);
   const [overviewRefreshing, setOverviewRefreshing] = useState(false);
+  const [bootstrapped, setBootstrapped] = useState(false);
 
   const [projects, setProjects] = useState(null);
   const [projectsSyncedAt, setProjectsSyncedAt] = useState(0);
@@ -191,9 +192,21 @@ export const AdminDataProvider = ({ children }) => {
     syncedAtRef.current.overview = 0;
   }, []);
 
-  // Single initial overview fetch for both sidebar badges and dashboard
+  // Preload ALL admin menus once in parallel so switching between any menu is 0ms with zero spinners
   useEffect(() => {
-    loadOverview({ force: true, silent: true }).catch(() => {});
+    let active = true;
+    Promise.allSettled([
+      loadOverview({ force: true, silent: true }),
+      loadProjects({ force: true }),
+      loadServices({ force: true }),
+      loadAdminProfile({ force: true }),
+      loadInquiries({ status: 'all', page: 1, force: true }),
+    ]).finally(() => {
+      if (active) setBootstrapped(true);
+    });
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -219,6 +232,7 @@ export const AdminDataProvider = ({ children }) => {
   return (
     <AdminDataContext.Provider
       value={{
+        bootstrapped,
         overview,
         overviewSyncedAt,
         overviewRefreshing,

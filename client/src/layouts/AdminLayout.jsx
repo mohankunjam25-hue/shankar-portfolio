@@ -17,6 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { AdminDataProvider, useAdminData } from '../context/AdminDataContext';
 import { adminPath, IS_ADMIN_ONLY, PUBLIC_SITE_URL } from '../utils/appMode';
 import BrandLogo from '../components/common/BrandLogo';
+import Loader from '../components/common/Loader';
 import { CINEMATIC_EASE } from '../components/common/MotionPrimitives';
 
 const ADMIN_NAV = [
@@ -37,7 +38,7 @@ const PAGE_META = {
 
 const AdminLayoutShell = () => {
   const { admin, logout } = useAuth();
-  const { overview } = useAdminData();
+  const { overview, bootstrapped } = useAdminData();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -261,17 +262,20 @@ const AdminLayoutShell = () => {
         {/* Page Content with Subtle Route Transition */}
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           <div className="mx-auto w-full max-w-[1600px]">
-            <AnimatePresence mode="wait">
+            {!bootstrapped ? (
+              <div className="flex min-h-[60vh] items-center justify-center">
+                <Loader label="Loading your studio workspace..." />
+              </div>
+            ) : (
               <motion.div
                 key={location.pathname}
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.22, ease: CINEMATIC_EASE }}
+                transition={{ duration: 0.14, ease: CINEMATIC_EASE }}
               >
                 <Outlet />
               </motion.div>
-            </AnimatePresence>
+            )}
           </div>
         </main>
       </div>
