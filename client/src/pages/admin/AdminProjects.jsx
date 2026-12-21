@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { projectsApi } from '../../services/portfolioService';
 import { getErrorMessage } from '../../services/apiClient';
+import { useAdminData } from '../../context/AdminDataContext';
 import { emitLiveSync } from '../../utils/liveSync';
 import { PROJECT_CATEGORIES } from '../../utils/constants';
 import { formatDate, getCloudinaryOptimizedThumb } from '../../utils/contact';
@@ -30,8 +31,17 @@ const STATUS_FILTERS = [
 ];
 
 const AdminProjects = () => {
-  const [projects, setProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    projects: cachedProjects,
+    setProjects: setCachedProjects,
+    loadProjects: fetchProjects,
+  } = useAdminData();
+  const projects = useMemo(() => cachedProjects || [], [cachedProjects]);
+  const setProjects = useCallback(
+    (updater) => setCachedProjects((prev) => (typeof updater === 'function' ? updater(prev || []) : updater)),
+    [setCachedProjects]
+  );
+  const [loading, setLoading] = useState(cachedProjects === null);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -43,22 +53,25 @@ const AdminProjects = () => {
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState(null);
 
-  const loadProjects = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await projectsApi.list({ includeAll: 'true', limit: 50 });
-      setProjects(Array.isArray(res?.data) ? res.data : []);
-    } catch (err) {
-      setToast({ type: 'error', message: getErrorMessage(err, 'Failed to load projects.') });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadProjects = useCallback(
+    async ({ force = false } = {}) => {
+      if (cachedProjects === null) setLoading(true);
+      try {
+        await fetchProjects({ force });
+      } catch (err) {
+        setToast({ type: 'error', message: getErrorMessage(err, 'Failed to load projects.') });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [cachedProjects, fetchProjects]
+  );
 
   useEffect(() => {
     document.title = 'Projects Library — Shankar Studio CMS';
     loadProjects();
-  }, [loadProjects]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const filteredProjects = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -100,7 +113,7 @@ const AdminProjects = () => {
         setToast({ type: 'success', message: 'Project created successfully.' });
       }
       setModalOpen(false);
-      await loadProjects();
+      await loadProjects({ force: true });
       emitLiveSync('projects');
     } catch (err) {
       setToast({ type: 'error', message: getErrorMessage(err, 'Failed to save project.') });
@@ -139,7 +152,7 @@ const AdminProjects = () => {
       await projectsApi.remove(deleteTarget._id);
       setDeleteTarget(null);
       setToast({ type: 'success', message: 'Project and linked media deleted.' });
-      await loadProjects();
+      await loadProjects({ force: true });
       emitLiveSync('projects');
     } catch (err) {
       setToast({ type: 'error', message: getErrorMessage(err, 'Failed to delete project.') });

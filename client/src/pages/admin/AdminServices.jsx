@@ -15,6 +15,7 @@ import { getErrorMessage } from '../../services/apiClient';
 import { SERVICE_ICON_OPTIONS } from '../../utils/constants';
 import { getIconComponent } from '../../utils/iconMap';
 import { useProfile } from '../../context/ProfileContext';
+import { useAdminData } from '../../context/AdminDataContext';
 import { emitLiveSync } from '../../utils/liveSync';
 import MediaUploader from '../../components/admin/MediaUploader';
 import Loader from '../../components/common/Loader';
@@ -24,8 +25,9 @@ import Toast from '../../components/common/Toast';
 
 const AdminServices = () => {
   const { refreshServices } = useProfile();
-  const [services, setServices] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { services: cachedServices, loadServices: fetchServices } = useAdminData();
+  const services = useMemo(() => cachedServices || [], [cachedServices]);
+  const [loading, setLoading] = useState(cachedServices === null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -46,22 +48,25 @@ const AdminServices = () => {
 
   const serviceVideoUrl = watch('videoUrl');
 
-  const loadServices = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await servicesApi.list({ includeAll: 'true' });
-      setServices(Array.isArray(res?.data) ? res.data : []);
-    } catch (err) {
-      setToast({ type: 'error', message: getErrorMessage(err, 'Failed to load services.') });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadServices = useCallback(
+    async ({ force = false } = {}) => {
+      if (cachedServices === null) setLoading(true);
+      try {
+        await fetchServices({ force });
+      } catch (err) {
+        setToast({ type: 'error', message: getErrorMessage(err, 'Failed to load services.') });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [cachedServices, fetchServices]
+  );
 
   useEffect(() => {
     document.title = 'Services Catalog — Shankar Studio CMS';
     loadServices();
-  }, [loadServices]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const filteredServices = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -127,7 +132,7 @@ const AdminServices = () => {
         setToast({ type: 'success', message: 'Service added successfully.' });
       }
       setModalOpen(false);
-      await loadServices();
+      await loadServices({ force: true });
       await refreshServices();
       emitLiveSync('services');
     } catch (err) {
@@ -140,7 +145,7 @@ const AdminServices = () => {
   const toggleActive = async (service) => {
     try {
       await servicesApi.update(service._id, { active: !service.active });
-      await loadServices();
+      await loadServices({ force: true });
       await refreshServices();
       emitLiveSync('services');
       setToast({
@@ -159,7 +164,7 @@ const AdminServices = () => {
       await servicesApi.remove(deleteTarget._id);
       setDeleteTarget(null);
       setToast({ type: 'success', message: 'Service deleted.' });
-      await loadServices();
+      await loadServices({ force: true });
       await refreshServices();
       emitLiveSync('services');
     } catch (err) {

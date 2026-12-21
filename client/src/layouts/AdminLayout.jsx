@@ -14,8 +14,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { adminApi } from '../services/portfolioService';
-import { subscribeLiveSync } from '../utils/liveSync';
+import { AdminDataProvider, useAdminData } from '../context/AdminDataContext';
 import { adminPath, IS_ADMIN_ONLY, PUBLIC_SITE_URL } from '../utils/appMode';
 import BrandLogo from '../components/common/BrandLogo';
 import { CINEMATIC_EASE } from '../components/common/MotionPrimitives';
@@ -36,44 +35,15 @@ const PAGE_META = {
   [adminPath('inquiries')]: { title: 'Client Inquiries', subtitle: 'Track leads, update status & respond quickly' },
 };
 
-const AdminLayout = () => {
+const AdminLayoutShell = () => {
   const { admin, logout } = useAuth();
+  const { overview } = useAdminData();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [newInquiriesCount, setNewInquiriesCount] = useState(0);
-  const [clarificationCount, setClarificationCount] = useState(0);
 
-  useEffect(() => {
-    let active = true;
-    const fetchCounts = () => {
-      adminApi
-        .getOverview()
-        .then((res) => {
-          if (active) {
-            setNewInquiriesCount(res?.data?.stats?.newInquiries ?? 0);
-            setClarificationCount(res?.data?.stats?.needsClarification ?? 0);
-          }
-        })
-        .catch(() => {});
-    };
-
-    fetchCounts();
-
-    const unsubscribe = subscribeLiveSync(['inquiries', 'projects', 'services'], fetchCounts);
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') fetchCounts();
-    }, 20000);
-    const onFocus = () => fetchCounts();
-    window.addEventListener('focus', onFocus);
-
-    return () => {
-      active = false;
-      unsubscribe();
-      clearInterval(timer);
-      window.removeEventListener('focus', onFocus);
-    };
-  }, [location.pathname]);
+  const newInquiriesCount = overview?.stats?.newInquiries ?? 0;
+  const clarificationCount = overview?.stats?.needsClarification ?? 0;
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -308,5 +278,11 @@ const AdminLayout = () => {
     </div>
   );
 };
+
+const AdminLayout = () => (
+  <AdminDataProvider>
+    <AdminLayoutShell />
+  </AdminDataProvider>
+);
 
 export default AdminLayout;

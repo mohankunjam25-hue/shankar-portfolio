@@ -18,6 +18,7 @@ import { getErrorMessage } from '../../services/apiClient';
 import { DEFAULT_ROTATING_TAGLINES } from '../../utils/constants';
 import { getCloudinaryOptimizedThumb } from '../../utils/contact';
 import { useProfile } from '../../context/ProfileContext';
+import { useAdminData } from '../../context/AdminDataContext';
 import { emitLiveSync } from '../../utils/liveSync';
 import MediaUploader from '../../components/admin/MediaUploader';
 import Loader from '../../components/common/Loader';
@@ -27,7 +28,12 @@ const MAX_ROTATING_TAGLINES = 8;
 
 const AdminProfile = () => {
   const { setProfile } = useProfile();
-  const [loading, setLoading] = useState(true);
+  const {
+    adminProfile: cachedProfile,
+    setAdminProfile: setCachedProfile,
+    loadAdminProfile,
+  } = useAdminData();
+  const [loading, setLoading] = useState(!cachedProfile);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
   const [rotatingTaglines, setRotatingTaglines] = useState(DEFAULT_ROTATING_TAGLINES);
@@ -54,38 +60,43 @@ const AdminProfile = () => {
 
   useEffect(() => {
     document.title = 'Profile & Branding — Shankar Studio CMS';
-    const loadProfile = async () => {
-      try {
-        const res = await profileApi.get();
-        const p = res?.data;
-        if (p) {
-          reset({
-            name: p.name || '',
-            profession: p.profession || '',
-            tagline: p.tagline || '',
-            intro: p.intro || '',
-            bio: p.bio || '',
-            profileImage: p.profileImage || '',
-            profileImagePublicId: p.profileImagePublicId || '',
-            heroBgVideoUrl: p.heroBgVideoUrl || '',
-            heroBgVideoPublicId: p.heroBgVideoPublicId || '',
-            editingSoftware: p.editingSoftware || 'CapCut',
-            instagram: p.socialLinks?.instagram || '',
-            whatsapp: p.socialLinks?.whatsapp || '',
-            email: p.socialLinks?.email || '',
-          });
-          setRotatingTaglines(
-            Array.isArray(p.rotatingTaglines) ? p.rotatingTaglines : DEFAULT_ROTATING_TAGLINES
-          );
-        }
-      } catch (err) {
-        setToast({ type: 'error', message: getErrorMessage(err, 'Failed to load profile.') });
-      } finally {
-        setLoading(false);
-      }
+    const applyProfile = (p) => {
+      if (!p) return;
+      reset({
+        name: p.name || '',
+        profession: p.profession || '',
+        tagline: p.tagline || '',
+        intro: p.intro || '',
+        bio: p.bio || '',
+        profileImage: p.profileImage || '',
+        profileImagePublicId: p.profileImagePublicId || '',
+        heroBgVideoUrl: p.heroBgVideoUrl || '',
+        heroBgVideoPublicId: p.heroBgVideoPublicId || '',
+        editingSoftware: p.editingSoftware || 'CapCut',
+        instagram: p.socialLinks?.instagram || '',
+        whatsapp: p.socialLinks?.whatsapp || '',
+        email: p.socialLinks?.email || '',
+      });
+      setRotatingTaglines(
+        Array.isArray(p.rotatingTaglines) ? p.rotatingTaglines : DEFAULT_ROTATING_TAGLINES
+      );
     };
-    loadProfile();
-  }, [reset]);
+
+    if (cachedProfile) {
+      applyProfile(cachedProfile);
+      setLoading(false);
+    }
+
+    loadAdminProfile()
+      .then((p) => applyProfile(p))
+      .catch((err) => {
+        if (!cachedProfile) {
+          setToast({ type: 'error', message: getErrorMessage(err, 'Failed to load profile.') });
+        }
+      })
+      .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleAddTagline = () => {
     const trimmed = newTagline.trim();
@@ -157,6 +168,7 @@ const AdminProfile = () => {
       const res = await profileApi.update(payload);
       if (res?.data) {
         setProfile(res.data);
+        setCachedProfile(res.data);
         if (Array.isArray(res.data.rotatingTaglines)) {
           setRotatingTaglines(res.data.rotatingTaglines);
         }

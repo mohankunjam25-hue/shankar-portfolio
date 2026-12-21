@@ -24,13 +24,12 @@ import {
   Pause,
   Play,
 } from 'lucide-react';
-import { adminApi } from '../../services/portfolioService';
 import { getErrorMessage } from '../../services/apiClient';
 import { formatDate, getCloudinaryOptimizedThumb } from '../../utils/contact';
 import { useProfile } from '../../context/ProfileContext';
 import { useAuth } from '../../context/AuthContext';
+import { useAdminData } from '../../context/AdminDataContext';
 import { adminPath } from '../../utils/appMode';
-import { subscribeLiveSync } from '../../utils/liveSync';
 import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
 
@@ -52,66 +51,62 @@ const getInitials = (name = '') =>
 const AdminDashboard = () => {
   const { profile } = useProfile();
   const { admin } = useAuth();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const {
+    overview: data,
+    overviewSyncedAt,
+    overviewRefreshing: refreshing,
+    loadOverview: fetchOverview,
+  } = useAdminData();
+  const [loading, setLoading] = useState(!data);
   const [autoSync, setAutoSync] = useState(true);
-  const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [error, setError] = useState(null);
 
-  const loadOverview = useCallback(async ({ silent = false } = {}) => {
-    if (silent) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
-    setError(null);
-    try {
-      const res = await adminApi.getOverview();
-      setData(res.data);
-      setLastSyncedAt(res?.data?.serverTime || new Date().toISOString());
-    } catch (err) {
-      if (!silent) {
-        setError(getErrorMessage(err, 'Could not load dashboard overview.'));
+  const lastSyncedAt =
+    data?.serverTime || (overviewSyncedAt ? new Date(overviewSyncedAt).toISOString() : null);
+
+  const loadOverview = useCallback(
+    async ({ silent = false, force = false } = {}) => {
+      if (!silent && !data) {
+        setLoading(true);
       }
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+      setError(null);
+      try {
+        await fetchOverview({ force, silent: silent || Boolean(data) });
+      } catch (err) {
+        if (!silent && !data) {
+          setError(getErrorMessage(err, 'Could not load dashboard overview.'));
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [data, fetchOverview]
+  );
 
   useEffect(() => {
     document.title = 'Dashboard Overview — Shankar Studio CMS';
-    loadOverview();
-  }, [loadOverview]);
-
-  // Real-time cross-tab sync + background polling when autoSync is enabled
-  useEffect(() => {
-    const unsubscribe = subscribeLiveSync(['projects', 'services', 'inquiries', 'profile'], () => {
-      loadOverview({ silent: true });
-    });
-
-    if (!autoSync) {
-      return unsubscribe;
+    if (!data) {
+      loadOverview({ silent: false, force: false });
+    } else {
+      setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Optional calm 60s background refresh when tab is visible (no aggressive focus reload)
+  useEffect(() => {
+    if (!autoSync) return undefined;
 
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadOverview({ silent: true });
+        fetchOverview({ force: true, silent: true }).catch(() => {});
       }
-    }, 15000);
+    }, 60_000);
 
-    const onFocus = () => loadOverview({ silent: true });
-    window.addEventListener('focus', onFocus);
+    return () => clearInterval(timer);
+  }, [autoSync, fetchOverview]);
 
-    return () => {
-      unsubscribe();
-      clearInterval(timer);
-      window.removeEventListener('focus', onFocus);
-    };
-  }, [autoSync, loadOverview]);
-
-  if (loading) return <Loader label="Loading dashboard metrics..." />;
+  if (loading && !data) return <Loader label="Loading dashboard metrics..." />;
 
   if (error) {
     return (
@@ -230,7 +225,7 @@ const AdminDashboard = () => {
           </button>
           <button
             type="button"
-            onClick={() => loadOverview({ silent: true })}
+            onClick={() => loadOverview({ silent: true, force: true })}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#263449] bg-[#080D18] px-3.5 py-2 text-xs font-medium text-[#CBD5E1] transition-colors hover:border-[#3B82F6]/50 hover:text-[#F8FAFC]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-[#60A5FA]' : ''}`} />

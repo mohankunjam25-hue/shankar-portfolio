@@ -22,7 +22,8 @@ import {
 import { inquiriesApi } from '../../services/portfolioService';
 import { getErrorMessage } from '../../services/apiClient';
 import { INQUIRY_STATUSES, BRIEF_REVIEW_STATUSES } from '../../utils/constants';
-import { emitLiveSync, subscribeLiveSync } from '../../utils/liveSync';
+import { useAdminData } from '../../context/AdminDataContext';
+import { emitLiveSync } from '../../utils/liveSync';
 import { formatDate, buildWhatsAppUrl } from '../../utils/contact';
 import { WhatsAppIcon } from '../../components/common/BrandIcons';
 import Loader from '../../components/common/Loader';
@@ -46,12 +47,23 @@ const getInitials = (name = '') =>
     .toUpperCase() || '?';
 
 const AdminInquiries = () => {
-  const [inquiries, setInquiries] = useState([]);
-  const [meta, setMeta] = useState({ page: 1, totalPages: 1, total: 0 });
+  const {
+    inquiriesCache,
+    loadInquiries: fetchInquiries,
+    updateInquiriesEntry,
+  } = useAdminData();
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `${statusFilter}:${page}`;
+  const cachedEntry = inquiriesCache[cacheKey];
+  const inquiries = useMemo(() => cachedEntry?.items || [], [cachedEntry]);
+  const meta = cachedEntry?.meta || { page: 1, totalPages: 1, total: 0 };
+  const setInquiries = useCallback(
+    (updater) => updateInquiriesEntry(statusFilter, page, updater),
+    [statusFilter, page, updateInquiriesEntry]
+  );
+  const [loading, setLoading] = useState(!cachedEntry);
   const [selected, setSelected] = useState(null);
   const [reviewDraft, setReviewDraft] = useState(null);
   const [savingReview, setSavingReview] = useState(false);
@@ -61,51 +73,43 @@ const AdminInquiries = () => {
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState(null);
 
-  const loadInquiries = useCallback(async ({ silent = false } = {}) => {
-    if (!silent) setLoading(true);
-    try {
-      const res = await inquiriesApi.list({
-        status: statusFilter,
-        page,
-        limit: 10,
-      });
-      setInquiries(Array.isArray(res?.data) ? res.data : []);
-      if (res?.meta) setMeta(res.meta);
-    } catch (err) {
-      if (!silent) {
-        setToast({ type: 'error', message: getErrorMessage(err, 'Failed to load inquiries.') });
+  const loadInquiries = useCallback(
+    async ({ silent = false, force = false } = {}) => {
+      if (!silent && !inquiriesCache[`${statusFilter}:${page}`]) {
+        setLoading(true);
       }
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, [statusFilter, page]);
+      try {
+        await fetchInquiries({ status: statusFilter, page, force });
+      } catch (err) {
+        if (!silent) {
+          setToast({ type: 'error', message: getErrorMessage(err, 'Failed to load inquiries.') });
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [fetchInquiries, inquiriesCache, statusFilter, page]
+  );
 
   useEffect(() => {
     document.title = 'Client Inquiries — Shankar Studio CMS';
-    loadInquiries();
-  }, [loadInquiries]);
+    if (cachedEntry) {
+      setLoading(false);
+    }
+    loadInquiries({ silent: Boolean(cachedEntry) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusFilter, page]);
 
-  // Silent real-time refresh for incoming briefs & status updates across tabs
+  // Gentle 60s background refresh while tab is visible (no focus reload spam)
   useEffect(() => {
-    const unsubscribe = subscribeLiveSync('inquiries', () => {
-      loadInquiries({ silent: true });
-    });
-
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadInquiries({ silent: true });
+        fetchInquiries({ status: statusFilter, page, force: true }).catch(() => {});
       }
-    }, 15000);
+    }, 60_000);
 
-    const onFocus = () => loadInquiries({ silent: true });
-    window.addEventListener('focus', onFocus);
-
-    return () => {
-      unsubscribe();
-      clearInterval(timer);
-      window.removeEventListener('focus', onFocus);
-    };
-  }, [loadInquiries]);
+    return () => clearInterval(timer);
+  }, [fetchInquiries, statusFilter, page]);
 
   const visibleInquiries = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -222,7 +226,7 @@ const AdminInquiries = () => {
       if (selected?._id === deleteTarget._id) setSelected(null);
       setDeleteTarget(null);
       setToast({ type: 'success', message: 'Inquiry deleted.' });
-      await loadInquiries();
+      await loadInquiries({ force: true });
       emitLiveSync('inquiries');
     } catch (err) {
       setToast({ type: 'error', message: getErrorMessage(err, 'Failed to delete inquiry.') });
