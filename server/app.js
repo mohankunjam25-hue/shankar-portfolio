@@ -29,12 +29,21 @@ app.use(
   })
 );
 
-// CORS strictly configured via CLIENT_URL
+// CORS strictly configured via CLIENT_URL (+ Vercel deployment URLs when hosted together)
 const parseAllowedOrigins = () => {
   const configured = (process.env.CLIENT_URL || '')
     .split(',')
     .map((origin) => origin.trim().replace(/\/$/, ''))
     .filter(Boolean);
+
+  for (const vercelHost of [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]) {
+    if (vercelHost) {
+      const url = vercelHost.startsWith('http') ? vercelHost : `https://${vercelHost}`;
+      if (!configured.includes(url)) {
+        configured.push(url);
+      }
+    }
+  }
 
   if (process.env.NODE_ENV !== 'production') {
     for (const devOrigin of ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173']) {
