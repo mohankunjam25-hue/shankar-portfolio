@@ -1,0 +1,253 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg-primary: #080d18;
+  --color-bg-secondary: #101827;
+  --color-bg-card: #151f30;
+  --color-accent: #3b82f6;
+  --color-accent-light: #60a5fa;
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #cbd5e1;
+  --color-border-subtle: #263449;
+
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Archivo", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #080d18;
+    color: #f8fafc;
+    font-family: var(--font-sans);
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    background-color: #080d18;
+    color: #f8fafc;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+  }
+
+  /* Accessible focus ring */
+  :focus-visible {
+    outline: 2px solid #60a5fa;
+    outline-offset: 2px;
+  }
+
+  /* Keep browser autofill matching dark navy theme cleanly */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: #f8fafc;
+    -webkit-box-shadow: 0 0 0px 1000px #080d18 inset;
+    caret-color: #f8fafc;
+    transition: background-color 5000s ease-in-out 0s;
+  }
+}
+
+/* Subtle custom scrollbar matching Black + Navy theme */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #080d18;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #263449;
+  border-radius: 9999px;
+  border: 2px solid #080d18;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3b82f6;
+}
+
+/* Minimal entrance animation */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-up-delay-1 {
+  animation: fadeUp 0.6s 0.08s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-up-delay-2 {
+  animation: fadeUp 0.6s 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-up-delay-3 {
+  animation: fadeUp 0.6s 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes ambientDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(24px, -18px, 0) scale(1.06);
+    opacity: 0.65;
+  }
+}
+
+@keyframes recPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+}
+
+.ambient-drift {
+  animation: ambientDrift 14s ease-in-out infinite;
+}
+
+.ambient-drift-reverse {
+  animation: ambientDrift 18s ease-in-out infinite reverse;
+}
+
+.rec-pulse {
+  animation: recPulse 2s ease-in-out infinite;
+}
+
+/* Subtle diagonal sheen sweep on hover */
+.card-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.card-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgba(96, 165, 250, 0.12) 50%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.card-sheen:hover::after {
+  transform: translateX(120%);
+}
+
+/* Animated gradient shimmer text highlight */
+@keyframes textShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.hero-text-shimmer {
+  background: linear-gradient(90deg, #60a5fa, #93c5fd, #3b82f6, #60a5fa);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: textShimmer 5.5s ease-in-out infinite;
+}
+
+/* Periodic light sweep on primary hero CTA */
+@keyframes ctaSweep {
+  0%, 62% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+@keyframes ctaHalo {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.35), 0 10px 26px -8px rgba(59, 130, 246, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(59, 130, 246, 0), 0 14px 34px -6px rgba(96, 165, 250, 0.65);
+  }
+}
+
+.cta-highlight {
+  position: relative;
+  overflow: hidden;
+  animation: ctaHalo 3s ease-in-out infinite;
+}
+
+.cta-highlight::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.32),
+    transparent
+  );
+  animation: ctaSweep 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-fade-up-delay-1,
+  .animate-fade-up-delay-2,
+  .animate-fade-up-delay-3,
+  .ambient-drift,
+  .ambient-drift-reverse,
+  .rec-pulse,
+  .hero-text-shimmer,
+  .cta-highlight {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .hero-text-shimmer {
+    color: #60a5fa;
+    background: none;
+  }
+  .card-sheen::after,
+  .cta-highlight::before {
+    display: none;
+  }
+}
